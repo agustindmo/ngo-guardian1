@@ -15,10 +15,10 @@ import clsx from 'clsx';
 const NAV_ITEMS = [
   { name: 'Resumen', path: '/overview', icon: LayoutDashboard },
   { name: 'Gobernanza Legal', path: '/governance', icon: Landmark },
-  { name: 'Configuracion General', path: '/settings', icon: SlidersHorizontal },
   { name: 'Socios', path: '/members', icon: Users },
   { name: 'Asociados de Negocio', path: '/stakeholders', icon: Handshake },
   { name: 'Finanzas', path: '/finance', icon: Landmark },
+  { name: 'Configuracion General', path: '/settings', icon: SlidersHorizontal },
 ];
 
 export const DashboardLayout = () => {
@@ -85,12 +85,12 @@ export const DashboardLayout = () => {
                 <span className="absolute -top-1 -right-1 h-2.5 w-2.5 bg-red-500 rounded-full border-2 border-white"></span>
              </button>
              <div className="flex items-center gap-3 pl-6 border-l border-gray-200">
-                <div className="text-right hidden sm:block leading-tight">
-                   <p className="text-sm font-semibold text-gray-900">Admin Usuario</p>
-                   <p className="text-xs text-gray-500">Fundación Esperanza</p>
+                  <div className="text-right hidden sm:block leading-tight">
+                   <p className="text-sm font-semibold text-gray-900">Usuario</p>
+                   <p className="text-xs text-gray-500">Lytiks Governance</p>
                 </div>
                 <div className="h-9 w-9 bg-brand-100 rounded-full flex items-center justify-center text-brand-700 font-bold border border-brand-200">
-                   A
+                   L
                 </div>
              </div>
           </div>
@@ -103,3 +103,7 @@ export const DashboardLayout = () => {
     </div>
   );
 };
+
+
+
+

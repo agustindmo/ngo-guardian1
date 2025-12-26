@@ -96,10 +96,36 @@ export const GeneralConfiguration = () => {
     setQuorumForm({ decision: '', requerimiento: '', tipo: 'Ordinaria' });
   };
 
+  const handleQuorumEdit = (item) => {
+    const decision = window.prompt('Decision', item.decision);
+    if (decision === null) return;
+    const req = window.prompt('Requerimiento', item.requerimiento) ?? item.requerimiento;
+    const tipo = window.prompt('Tipo (Ordinaria/Extraordinaria/Emergencia)', item.tipo) ?? item.tipo;
+    setQuorums((prev) => prev.map((q) => (q.id === item.id ? { ...q, decision, requerimiento: req, tipo } : q)));
+  };
+
+  const handleQuorumDelete = (item) => {
+    if (!window.confirm('¿Eliminar quorum?')) return;
+    setQuorums((prev) => prev.filter((q) => q.id !== item.id));
+  };
+
   const handleSocioAdd = () => {
     if (!sociosForm.nombre) return;
     setSocios((prev) => [...prev, { ...sociosForm, id: `s-${Date.now()}` }]);
     setSociosForm({ nombre: '', derechos: '', obligaciones: '' });
+  };
+
+  const handleSocioDelete = (item) => {
+    if (!window.confirm('¿Eliminar tipo de socio?')) return;
+    setSocios((prev) => prev.filter((s) => s.id !== item.id));
+  };
+
+  const handleSocioEdit = (item) => {
+    const nombre = window.prompt('Nombre de tipo', item.nombre);
+    if (nombre === null) return;
+    const derechos = window.prompt('Derechos', item.derechos) ?? item.derechos;
+    const obligaciones = window.prompt('Obligaciones', item.obligaciones) ?? item.obligaciones;
+    setSocios((prev) => prev.map((s) => (s.id === item.id ? { ...s, nombre, derechos, obligaciones } : s)));
   };
 
   const handleSave = () => {
@@ -110,6 +136,18 @@ export const GeneralConfiguration = () => {
     if (!ingresosForm.nombre) return;
     setIngresosTipos((prev) => [...prev, { ...ingresosForm, id: `ing-${Date.now()}` }]);
     setIngresosForm({ nombre: '', descripcion: '' });
+  };
+
+  const handleIngresoDelete = (item) => {
+    if (!window.confirm('¿Eliminar categoria?')) return;
+    setIngresosTipos((prev) => prev.filter((ing) => ing.id !== item.id));
+  };
+
+  const handleIngresoEdit = (item) => {
+    const nombre = window.prompt('Nombre', item.nombre);
+    if (nombre === null) return;
+    const descripcion = window.prompt('Descripcion', item.descripcion) ?? item.descripcion;
+    setIngresosTipos((prev) => prev.map((ing) => (ing.id === item.id ? { ...ing, nombre, descripcion } : ing)));
   };
 
   return (
@@ -277,9 +315,13 @@ export const GeneralConfiguration = () => {
                     <p className="font-semibold text-gray-900">{item.decision}</p>
                     <p className="text-sm text-gray-600 mt-1">{item.requerimiento}</p>
                   </div>
-                  <span className="text-xs font-semibold text-amber-700 bg-amber-50 border border-amber-100 px-2 py-1 rounded-full">
-                    {item.tipo}
-                  </span>
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-semibold text-amber-700 bg-amber-50 border border-amber-100 px-2 py-1 rounded-full">
+                      {item.tipo}
+                    </span>
+                    <button className="text-xs font-semibold text-amber-700" onClick={() => handleQuorumEdit(item)}>Editar</button>
+                    <button className="text-xs font-semibold text-red-700" onClick={() => handleQuorumDelete(item)}>Eliminar</button>
+                  </div>
                 </div>
               </div>
             ))}
@@ -345,6 +387,10 @@ export const GeneralConfiguration = () => {
                   <p className="text-sm text-gray-600">
                     <span className="font-semibold">Obligaciones:</span> {item.obligaciones}
                   </p>
+                  <div className="flex gap-3 text-xs font-semibold text-gray-700">
+                    <button className="text-amber-700" onClick={() => handleSocioEdit(item)}>Editar</button>
+                    <button className="text-red-700" onClick={() => handleSocioDelete(item)}>Eliminar</button>
+                  </div>
                 </div>
               </div>
             ))}
@@ -402,6 +448,10 @@ export const GeneralConfiguration = () => {
               <div key={item.id} className="border border-gray-100 rounded-lg p-4 bg-gray-50">
                 <p className="font-semibold text-gray-900">{item.nombre}</p>
                 <p className="text-sm text-gray-600">{item.descripcion}</p>
+                <div className="flex gap-3 text-xs font-semibold text-gray-700 mt-2">
+                  <button className="text-amber-700" onClick={() => handleIngresoEdit(item)}>Editar</button>
+                  <button className="text-red-700" onClick={() => handleIngresoDelete(item)}>Eliminar</button>
+                </div>
               </div>
             ))}
           </div>

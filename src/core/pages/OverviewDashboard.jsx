@@ -12,58 +12,82 @@ import {
   ClipboardList,
   MapPin,
 } from 'lucide-react';
-
-const INGRESOS = [
-  { periodo: 'Ene 2024', cuotas: 12000, servicios: 8000, eventos: 4500, otros: 1500 },
-  { periodo: 'Feb 2024', cuotas: 11500, servicios: 9000, eventos: 5200, otros: 1800 },
-  { periodo: 'Mar 2024', cuotas: 13000, servicios: 8500, eventos: 6100, otros: 1600 },
-  { periodo: 'Abr 2024', cuotas: 12500, servicios: 9200, eventos: 4800, otros: 2000 },
-];
-
-const GASTOS = [
-  { periodo: 'Ene 2024', operaciones: 7000, programas: 5000, eventos: 2500, tecnologia: 1800 },
-  { periodo: 'Feb 2024', operaciones: 6800, programas: 5400, eventos: 2100, tecnologia: 1900 },
-  { periodo: 'Mar 2024', operaciones: 7200, programas: 5600, eventos: 2300, tecnologia: 2000 },
-  { periodo: 'Abr 2024', operaciones: 7500, programas: 5200, eventos: 2600, tecnologia: 2100 },
-];
-
-const PROYECTOS = [
-  { id: 'pr-01', titulo: 'Programa de Becas Rurales', fondos: 60000, zona: 'Sierra Centro', estado: 'Ejecucion' },
-  { id: 'pr-02', titulo: 'Agua Segura para Comunidades', fondos: 45000, zona: 'Costa y Amazonia', estado: 'Inicio' },
-];
-
-const DONANTES = [
-  { id: 'do-01', nombre: 'Fundacion Horizonte', monto: 15000, objeto: 'Becas educativas' },
-  { id: 'do-02', nombre: 'Empresa Verde S.A.', monto: 22000, objeto: 'Infraestructura de agua' },
-];
+import { useCollection } from '../firebase/useCollection';
 
 const currency = (value) =>
   new Intl.NumberFormat('es-EC', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(value);
 
 export const OverviewDashboard = () => {
+  const { data: ingresosRaw } = useCollection('ingresos', { orderByField: 'periodo', direction: 'asc' });
+  const { data: gastosRaw } = useCollection('gastos', { orderByField: 'periodo', direction: 'asc' });
+  const { data: proyectos } = useCollection('proyectos', { orderByField: 'titulo', direction: 'asc' });
+  const { data: donantes } = useCollection('donantes', { orderByField: 'fecha', direction: 'desc' });
+  const { data: socios } = useCollection('socios');
+  const { data: partners } = useCollection('partners');
+  const { data: estatutos } = useCollection('governance_estatutos');
+  const { data: directiva } = useCollection('governance_directiva');
+  const { data: actasGenerales } = useCollection('governance_actas_generales');
+  const { data: actasDirectorio } = useCollection('governance_actas_directorio');
+  const { data: actasComisiones } = useCollection('governance_actas_comisiones');
+  const { data: manuales } = useCollection('governance_manuales');
+  const { data: otrosLegales } = useCollection('governance_otros');
+
+  const ingresosData = useMemo(
+    () =>
+      ingresosRaw.map((row) => ({
+        periodo: row.periodo,
+        cuotas: Number(row.cuotas) || 0,
+        servicios: Number(row.servicios) || 0,
+        eventos: Number(row.eventos) || 0,
+        otros: Number(row.otros) || 0,
+      })),
+    [ingresosRaw]
+  );
+
+  const gastosData = useMemo(
+    () =>
+      gastosRaw.map((row) => ({
+        periodo: row.periodo,
+        operaciones: Number(row.operaciones) || 0,
+        programas: Number(row.programas) || 0,
+        eventos: Number(row.eventos) || 0,
+        tecnologia: Number(row.tecnologia) || 0,
+      })),
+    [gastosRaw]
+  );
+
   const resumenFinanzas = useMemo(() => {
-    const totalIngresos = INGRESOS.reduce(
+    const totalIngresos = ingresosData.reduce(
       (sum, row) => sum + row.cuotas + row.servicios + row.eventos + row.otros,
       0
     );
-    const totalGastos = GASTOS.reduce(
+    const totalGastos = gastosData.reduce(
       (sum, row) => sum + row.operaciones + row.programas + row.eventos + row.tecnologia,
       0
     );
-    const fondosProyectos = PROYECTOS.reduce((sum, p) => sum + p.fondos, 0);
+    const fondosProyectos = proyectos.reduce((sum, p) => sum + (Number(p.fondos) || 0), 0);
     return { totalIngresos, totalGastos, saldo: totalIngresos - totalGastos, fondosProyectos };
-  }, []);
+  }, [gastosData, ingresosData, proyectos]);
 
   const govDocs = {
-    estatutos: 3,
-    directiva: 2,
-    actas: 42,
-    manuales: 7,
-    comisiones: 12,
+    estatutos: estatutos.length,
+    directiva: directiva.length,
+    actas: actasGenerales.length + actasDirectorio.length,
+    manuales: manuales.length,
+    comisiones: actasComisiones.length,
+    otros: otrosLegales.length,
   };
 
-  const socios = { total: 135, activos: 120, adherentes: 10, fundadores: 5 };
-  const asociados = { clientes: 2, proveedores: 2 };
+  const sociosStats = {
+    total: socios.length,
+    activos: socios.filter((s) => s.tipo?.toLowerCase() === 'activo').length,
+    adherentes: socios.filter((s) => s.tipo?.toLowerCase() === 'adherente').length,
+    fundadores: socios.filter((s) => s.tipo?.toLowerCase() === 'fundador' || s.tipo?.toLowerCase() === 'fundadores').length,
+  };
+  const asociados = {
+    clientes: partners.filter((p) => p.tipo === 'Cliente').length,
+    proveedores: partners.filter((p) => p.tipo === 'Proveedor').length,
+  };
 
   return (
     <div className="space-y-6">
@@ -94,7 +118,7 @@ export const OverviewDashboard = () => {
           </div>
           <div>
             <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide">Socios activos</p>
-            <p className="text-2xl font-bold text-gray-900">{socios.total}</p>
+            <p className="text-2xl font-bold text-gray-900">{sociosStats.total}</p>
             <p className="text-xs text-gray-500">Incluye fundadores y adherentes</p>
           </div>
         </div>
@@ -139,9 +163,9 @@ export const OverviewDashboard = () => {
                 </div>
               </div>
               <div className="mt-3 space-y-2 text-sm text-gray-700">
-                <div className="flex justify-between"><span>Cuotas + Servicios</span><span>{currency(INGRESOS.reduce((s,r)=>s+r.cuotas+r.servicios,0))}</span></div>
-                <div className="flex justify-between"><span>Eventos</span><span>{currency(INGRESOS.reduce((s,r)=>s+r.eventos,0))}</span></div>
-                <div className="flex justify-between"><span>Otros</span><span>{currency(INGRESOS.reduce((s,r)=>s+r.otros,0))}</span></div>
+                <div className="flex justify-between"><span>Cuotas + Servicios</span><span>{currency(ingresosData.reduce((s,r)=>s+r.cuotas+r.servicios,0))}</span></div>
+                <div className="flex justify-between"><span>Eventos</span><span>{currency(ingresosData.reduce((s,r)=>s+r.eventos,0))}</span></div>
+                <div className="flex justify-between"><span>Otros</span><span>{currency(ingresosData.reduce((s,r)=>s+r.otros,0))}</span></div>
               </div>
             </div>
             <div className="border border-gray-100 rounded-lg p-4 bg-gray-50">
@@ -153,9 +177,9 @@ export const OverviewDashboard = () => {
                 </div>
               </div>
               <div className="mt-3 space-y-2 text-sm text-gray-700">
-                <div className="flex justify-between"><span>Operaciones + Programas</span><span>{currency(GASTOS.reduce((s,r)=>s+r.operaciones+r.programas,0))}</span></div>
-                <div className="flex justify-between"><span>Eventos</span><span>{currency(GASTOS.reduce((s,r)=>s+r.eventos,0))}</span></div>
-                <div className="flex justify-between"><span>Tecnologia</span><span>{currency(GASTOS.reduce((s,r)=>s+r.tecnologia,0))}</span></div>
+                <div className="flex justify-between"><span>Operaciones + Programas</span><span>{currency(gastosData.reduce((s,r)=>s+r.operaciones+r.programas,0))}</span></div>
+                <div className="flex justify-between"><span>Eventos</span><span>{currency(gastosData.reduce((s,r)=>s+r.eventos,0))}</span></div>
+                <div className="flex justify-between"><span>Tecnologia</span><span>{currency(gastosData.reduce((s,r)=>s+r.tecnologia,0))}</span></div>
               </div>
             </div>
           </div>
@@ -194,15 +218,15 @@ export const OverviewDashboard = () => {
           <div className="grid grid-cols-2 gap-3 text-sm text-gray-700">
             <div className="border border-gray-100 rounded-lg p-3 bg-gray-50">
               <p className="text-xs text-gray-500">Activos</p>
-              <p className="text-lg font-bold text-gray-900">{socios.activos}</p>
+              <p className="text-lg font-bold text-gray-900">{sociosStats.activos}</p>
             </div>
             <div className="border border-gray-100 rounded-lg p-3 bg-gray-50">
               <p className="text-xs text-gray-500">Adherentes</p>
-              <p className="text-lg font-bold text-gray-900">{socios.adherentes}</p>
+              <p className="text-lg font-bold text-gray-900">{sociosStats.adherentes}</p>
             </div>
             <div className="border border-gray-100 rounded-lg p-3 bg-gray-50">
               <p className="text-xs text-gray-500">Fundadores</p>
-              <p className="text-lg font-bold text-gray-900">{socios.fundadores}</p>
+              <p className="text-lg font-bold text-gray-900">{sociosStats.fundadores}</p>
             </div>
             <div className="border border-gray-100 rounded-lg p-3 bg-gray-50">
               <p className="text-xs text-gray-500">Nuevos ultimos 30 dias</p>
@@ -221,7 +245,7 @@ export const OverviewDashboard = () => {
             </div>
           </div>
           <div className="space-y-3">
-            {PROYECTOS.map((p) => (
+            {proyectos.map((p) => (
               <div key={p.id} className="border border-gray-100 rounded-lg p-3 bg-gray-50">
                 <div className="flex justify-between items-center">
                   <p className="font-semibold text-gray-900">{p.titulo}</p>
@@ -238,7 +262,7 @@ export const OverviewDashboard = () => {
           </div>
           <div className="border-t border-gray-200 pt-3 space-y-2 text-sm text-gray-700">
             <p className="font-semibold text-gray-900">Donantes recientes</p>
-            {DONANTES.map((d) => (
+            {donantes.map((d) => (
               <div key={d.id} className="flex justify-between text-sm">
                 <span>{d.nombre} — {d.objeto}</span>
                 <span className="font-semibold">{currency(d.monto)}</span>

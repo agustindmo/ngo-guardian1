@@ -20,107 +20,167 @@ import {
   Users,
   MapPin,
 } from 'lucide-react';
-
-const INGRESOS = [
-  { periodo: 'Ene 2024', cuotas: 12000, servicios: 8000, eventos: 4500, otros: 1500 },
-  { periodo: 'Feb 2024', cuotas: 11500, servicios: 9000, eventos: 5200, otros: 1800 },
-  { periodo: 'Mar 2024', cuotas: 13000, servicios: 8500, eventos: 6100, otros: 1600 },
-  { periodo: 'Abr 2024', cuotas: 12500, servicios: 9200, eventos: 4800, otros: 2000 },
-];
-
-const GASTOS = [
-  { periodo: 'Ene 2024', operaciones: 7000, programas: 5000, eventos: 2500, tecnologia: 1800 },
-  { periodo: 'Feb 2024', operaciones: 6800, programas: 5400, eventos: 2100, tecnologia: 1900 },
-  { periodo: 'Mar 2024', operaciones: 7200, programas: 5600, eventos: 2300, tecnologia: 2000 },
-  { periodo: 'Abr 2024', operaciones: 7500, programas: 5200, eventos: 2600, tecnologia: 2100 },
-];
-
-const PROYECTOS = [
-  {
-    id: 'pr-01',
-    titulo: 'Programa de Becas Rurales',
-    fondos: 60000,
-    fuente: 'Cooperante Internacional',
-    zona: 'Sierra Centro',
-    beneficiarios: '120 estudiantes',
-    impacto: 'Mejora de continuidad escolar 15%',
-    duracion: '12 meses',
-  },
-  {
-    id: 'pr-02',
-    titulo: 'Agua Segura para Comunidades',
-    fondos: 45000,
-    fuente: 'Fondo Verde Regional',
-    zona: 'Costa y Amazonia',
-    beneficiarios: '800 familias',
-    impacto: 'Reduccion de enfermedades diarreicas 20%',
-    duracion: '10 meses',
-  },
-  {
-    id: 'pr-03',
-    titulo: 'Emprendimiento Femenino',
-    fondos: 30000,
-    fuente: 'Fondos propios + donantes',
-    zona: 'Quito y Guayaquil',
-    beneficiarios: '60 emprendimientos',
-    impacto: 'Incremento de ingresos familiares 18%',
-    duracion: '8 meses',
-  },
-];
-
-const DONANTES = [
-  {
-    id: 'do-01',
-    nombre: 'Fundacion Horizonte',
-    monto: 15000,
-    objeto: 'Financiar becas educativas',
-    fecha: '2024-03-12',
-    medio: 'Transferencia',
-    restricciones: 'Destinado solo a becas rurales',
-  },
-  {
-    id: 'do-02',
-    nombre: 'Empresa Verde S.A.',
-    monto: 22000,
-    objeto: 'Infraestructura de agua',
-    fecha: '2024-04-05',
-    medio: 'Convenio',
-    restricciones: 'Reportes trimestrales de avance',
-  },
-  {
-    id: 'do-03',
-    nombre: 'Colecta Ciudadana',
-    monto: 8000,
-    objeto: 'Capital semilla a emprendimientos',
-    fecha: '2024-05-18',
-    medio: 'Crowdfunding',
-    restricciones: 'Sin restricciones',
-  },
-];
+import { useCollection } from '../../../core/firebase/useCollection';
+import { db } from '../../../core/firebase/firebase';
+import { addDoc, collection, deleteDoc, doc, updateDoc } from 'firebase/firestore';
 
 const currency = (value) =>
   new Intl.NumberFormat('es-EC', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(value);
 
 export const FinanceDashboard = () => {
   const [tab, setTab] = useState('resumen');
+  const [refreshKey, setRefreshKey] = useState(0);
+  const { data: ingresosRaw, loading: ingresosLoading } = useCollection('ingresos', {
+    orderByField: 'periodo',
+    direction: 'asc',
+  });
+  const { data: gastosRaw, loading: gastosLoading } = useCollection('gastos', {
+    orderByField: 'periodo',
+    direction: 'asc',
+  });
+  const { data: proyectos, loading: proyectosLoading } = useCollection('proyectos', { orderByField: 'titulo', direction: 'asc', refreshKey });
+  const { data: donantes, loading: donantesLoading } = useCollection('donantes', { orderByField: 'fecha', direction: 'desc', refreshKey });
+  const [formProyecto, setFormProyecto] = useState({
+    titulo: '',
+    fondos: '',
+    fuente: '',
+    zona: '',
+    beneficiarios: '',
+    impacto: '',
+    duracion: '',
+    estado: 'Planificacion',
+  });
+  const [formDonante, setFormDonante] = useState({
+    nombre: '',
+    monto: '',
+    objeto: '',
+    fecha: '',
+    medio: '',
+    restricciones: '',
+  });
+  const handleEditProyecto = async (proyecto) => {
+    if (!proyecto.id) return;
+    const nuevosFondos = window.prompt('Fondos asignados', proyecto.fondos ?? '');
+    if (nuevosFondos === null) return;
+    try {
+      await updateDoc(doc(db, 'proyectos', proyecto.id), { fondos: Number(nuevosFondos) || 0 });
+    } catch (e) {
+      // ignore
+    }
+  };
+
+  const handleDeleteProyecto = async (proyecto) => {
+    if (!proyecto.id) return;
+    const confirmDelete = window.confirm('¿Eliminar proyecto?');
+    if (!confirmDelete) return;
+    try {
+      await deleteDoc(doc(db, 'proyectos', proyecto.id));
+    } catch (e) {
+      // ignore
+    }
+  };
+
+  const handleEditDonante = async (donante) => {
+    if (!donante.id) return;
+    const nuevoMonto = window.prompt('Monto donado', donante.monto ?? '');
+    if (nuevoMonto === null) return;
+    try {
+      await updateDoc(doc(db, 'donantes', donante.id), { monto: Number(nuevoMonto) || 0 });
+    } catch (e) {
+      // ignore
+    }
+  };
+
+  const handleDeleteDonante = async (donante) => {
+    if (!donante.id) return;
+    const confirmDelete = window.confirm('¿Eliminar donante?');
+    if (!confirmDelete) return;
+    try {
+      await deleteDoc(doc(db, 'donantes', donante.id));
+    } catch (e) {
+      // ignore
+    }
+  };
+
+  const handleAddProyecto = async (event) => {
+    event.preventDefault();
+    try {
+      await addDoc(collection(db, 'proyectos'), {
+        ...formProyecto,
+        fondos: Number(formProyecto.fondos) || 0,
+      });
+      setFormProyecto({
+        titulo: '',
+        fondos: '',
+        fuente: '',
+        zona: '',
+        beneficiarios: '',
+        impacto: '',
+        duracion: '',
+        estado: 'Planificacion',
+      });
+      setRefreshKey((prev) => prev + 1);
+    } catch (e) {
+      window.alert('No se pudo guardar el proyecto en Firestore.');
+    }
+  };
+
+  const handleAddDonante = async (event) => {
+    event.preventDefault();
+    try {
+      await addDoc(collection(db, 'donantes'), {
+        ...formDonante,
+        monto: Number(formDonante.monto) || 0,
+      });
+      setFormDonante({ nombre: '', monto: '', objeto: '', fecha: '', medio: '', restricciones: '' });
+      setRefreshKey((prev) => prev + 1);
+    } catch (e) {
+      window.alert('No se pudo guardar el donante en Firestore.');
+    }
+  };
 
   const resumen = useMemo(() => {
-    const totalIngresos = INGRESOS.reduce(
-      (sum, row) => sum + row.cuotas + row.servicios + row.eventos + row.otros,
+    const totalIngresos = ingresosRaw.reduce(
+      (sum, row) => sum + (Number(row.cuotas) || 0) + (Number(row.servicios) || 0) + (Number(row.eventos) || 0) + (Number(row.otros) || 0),
       0
     );
-    const totalGastos = GASTOS.reduce(
-      (sum, row) => sum + row.operaciones + row.programas + row.eventos + row.tecnologia,
+    const totalGastos = gastosRaw.reduce(
+      (sum, row) =>
+        sum + (Number(row.operaciones) || 0) + (Number(row.programas) || 0) + (Number(row.eventos) || 0) + (Number(row.tecnologia) || 0),
       0
     );
-    const fondosProyectos = PROYECTOS.reduce((sum, p) => sum + p.fondos, 0);
+    const fondosProyectos = proyectos.reduce((sum, p) => sum + (Number(p.fondos) || 0), 0);
     return {
       totalIngresos,
       totalGastos,
       saldo: totalIngresos - totalGastos,
       fondosProyectos,
     };
-  }, []);
+  }, [gastosRaw, ingresosRaw, proyectos]);
+
+  const INGRESOS = useMemo(
+    () =>
+      ingresosRaw.map((row) => ({
+        periodo: row.periodo,
+        cuotas: Number(row.cuotas) || 0,
+        servicios: Number(row.servicios) || 0,
+        eventos: Number(row.eventos) || 0,
+        otros: Number(row.otros) || 0,
+      })),
+    [ingresosRaw]
+  );
+
+  const GASTOS = useMemo(
+    () =>
+      gastosRaw.map((row) => ({
+        periodo: row.periodo,
+        operaciones: Number(row.operaciones) || 0,
+        programas: Number(row.programas) || 0,
+        eventos: Number(row.eventos) || 0,
+        tecnologia: Number(row.tecnologia) || 0,
+      })),
+    [gastosRaw]
+  );
 
   return (
     <div className="space-y-6">
@@ -159,6 +219,10 @@ export const FinanceDashboard = () => {
 
       {tab === 'resumen' && (
         <div className="space-y-6">
+          {(ingresosLoading || gastosLoading) && (
+            <div className="bg-white border border-gray-200 rounded-xl p-4 text-sm text-gray-600">Cargando datos financieros...</div>
+          )}
+
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <div className="bg-white border border-gray-200 rounded-xl p-4 shadow-sm flex items-center gap-3">
               <div className="p-3 rounded-lg bg-emerald-50 text-emerald-700">
@@ -258,8 +322,96 @@ export const FinanceDashboard = () => {
             <FolderKanban size={16} className="text-brand-600" />
             <span>Proyectos activos y fondos asignados</span>
           </div>
+          <form
+            onSubmit={handleAddProyecto}
+            className="bg-white border border-gray-200 rounded-xl p-4 shadow-sm grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3"
+          >
+            <div className="md:col-span-2">
+              <label className="text-xs font-semibold text-gray-600">Titulo</label>
+              <input
+                required
+                value={formProyecto.titulo}
+                onChange={(e) => setFormProyecto((p) => ({ ...p, titulo: e.target.value }))}
+                className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
+              />
+            </div>
+            <div>
+              <label className="text-xs font-semibold text-gray-600">Fondos</label>
+              <input
+                type="number"
+                value={formProyecto.fondos}
+                onChange={(e) => setFormProyecto((p) => ({ ...p, fondos: e.target.value }))}
+                className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
+              />
+            </div>
+            <div>
+              <label className="text-xs font-semibold text-gray-600">Fuente</label>
+              <input
+                value={formProyecto.fuente}
+                onChange={(e) => setFormProyecto((p) => ({ ...p, fuente: e.target.value }))}
+                className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
+              />
+            </div>
+            <div>
+              <label className="text-xs font-semibold text-gray-600">Zona</label>
+              <input
+                value={formProyecto.zona}
+                onChange={(e) => setFormProyecto((p) => ({ ...p, zona: e.target.value }))}
+                className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
+              />
+            </div>
+            <div className="md:col-span-2">
+              <label className="text-xs font-semibold text-gray-600">Beneficiarios</label>
+              <input
+                value={formProyecto.beneficiarios}
+                onChange={(e) => setFormProyecto((p) => ({ ...p, beneficiarios: e.target.value }))}
+                className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
+              />
+            </div>
+            <div className="md:col-span-2">
+              <label className="text-xs font-semibold text-gray-600">Impacto</label>
+              <input
+                value={formProyecto.impacto}
+                onChange={(e) => setFormProyecto((p) => ({ ...p, impacto: e.target.value }))}
+                className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
+              />
+            </div>
+            <div>
+              <label className="text-xs font-semibold text-gray-600">Duracion</label>
+              <input
+                value={formProyecto.duracion}
+                onChange={(e) => setFormProyecto((p) => ({ ...p, duracion: e.target.value }))}
+                className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
+              />
+            </div>
+            <div>
+              <label className="text-xs font-semibold text-gray-600">Estado</label>
+              <input
+                value={formProyecto.estado}
+                onChange={(e) => setFormProyecto((p) => ({ ...p, estado: e.target.value }))}
+                className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
+              />
+            </div>
+            <div className="flex items-end">
+              <button
+                type="submit"
+                className="w-full inline-flex items-center justify-center gap-2 bg-brand-600 text-white px-4 py-2 rounded-lg hover:bg-brand-700 transition-colors shadow-sm font-medium cursor-pointer"
+              >
+                <FolderKanban size={16} />
+                <span>Agregar proyecto</span>
+              </button>
+            </div>
+          </form>
+          {proyectosLoading && (
+            <div className="bg-white border border-gray-200 rounded-xl p-4 text-sm text-gray-600">Cargando proyectos...</div>
+          )}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            {PROYECTOS.map((proyecto) => (
+            {proyectos.length === 0 && !proyectosLoading && (
+              <div className="bg-white border border-dashed border-gray-200 rounded-xl p-5 text-center text-gray-500 lg:col-span-2">
+                No hay proyectos registrados en Firestore.
+              </div>
+            )}
+            {proyectos.map((proyecto) => (
               <div key={proyecto.id} className="bg-white border border-gray-200 rounded-xl p-5 shadow-sm space-y-3">
                 <div className="flex items-start justify-between">
                   <div>
@@ -289,6 +441,20 @@ export const FinanceDashboard = () => {
                     <span>Impacto: {proyecto.impacto}</span>
                   </div>
                 </div>
+                <div className="flex items-center gap-3 text-xs font-semibold text-gray-700">
+                  <button
+                    className="text-amber-700 hover:text-amber-800"
+                    onClick={() => handleEditProyecto(proyecto)}
+                  >
+                    Editar
+                  </button>
+                  <button
+                    className="text-red-700 hover:text-red-800"
+                    onClick={() => handleDeleteProyecto(proyecto)}
+                  >
+                    Eliminar
+                  </button>
+                </div>
               </div>
             ))}
           </div>
@@ -301,6 +467,74 @@ export const FinanceDashboard = () => {
             <HandCoins size={16} className="text-brand-600" />
             <span>Registro de donantes y objeto de la donacion</span>
           </div>
+          <form
+            onSubmit={handleAddDonante}
+            className="bg-white border border-gray-200 rounded-xl p-4 shadow-sm grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3"
+          >
+            <div>
+              <label className="text-xs font-semibold text-gray-600">Nombre</label>
+              <input
+                required
+                value={formDonante.nombre}
+                onChange={(e) => setFormDonante((p) => ({ ...p, nombre: e.target.value }))}
+                className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
+              />
+            </div>
+            <div>
+              <label className="text-xs font-semibold text-gray-600">Monto</label>
+              <input
+                type="number"
+                value={formDonante.monto}
+                onChange={(e) => setFormDonante((p) => ({ ...p, monto: e.target.value }))}
+                className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
+              />
+            </div>
+            <div>
+              <label className="text-xs font-semibold text-gray-600">Fecha</label>
+              <input
+                type="date"
+                value={formDonante.fecha}
+                onChange={(e) => setFormDonante((p) => ({ ...p, fecha: e.target.value }))}
+                className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
+              />
+            </div>
+            <div className="md:col-span-2">
+              <label className="text-xs font-semibold text-gray-600">Objeto</label>
+              <input
+                value={formDonante.objeto}
+                onChange={(e) => setFormDonante((p) => ({ ...p, objeto: e.target.value }))}
+                className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
+              />
+            </div>
+            <div>
+              <label className="text-xs font-semibold text-gray-600">Medio</label>
+              <input
+                value={formDonante.medio}
+                onChange={(e) => setFormDonante((p) => ({ ...p, medio: e.target.value }))}
+                className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
+              />
+            </div>
+            <div className="md:col-span-2">
+              <label className="text-xs font-semibold text-gray-600">Restricciones</label>
+              <input
+                value={formDonante.restricciones}
+                onChange={(e) => setFormDonante((p) => ({ ...p, restricciones: e.target.value }))}
+                className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
+              />
+            </div>
+            <div className="flex items-end">
+              <button
+                type="submit"
+                className="w-full inline-flex items-center justify-center gap-2 bg-brand-600 text-white px-4 py-2 rounded-lg hover:bg-brand-700 transition-colors shadow-sm font-medium cursor-pointer"
+              >
+                <HandCoins size={16} />
+                <span>Agregar donante</span>
+              </button>
+            </div>
+          </form>
+          {donantesLoading && (
+            <div className="bg-white border border-gray-200 rounded-xl p-4 text-sm text-gray-600">Cargando donantes...</div>
+          )}
           <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
             <table className="w-full text-sm text-left">
               <thead className="bg-gray-50 text-gray-600 font-semibold border-b border-gray-200">
@@ -311,10 +545,18 @@ export const FinanceDashboard = () => {
                   <th className="px-4 py-3">Fecha</th>
                   <th className="px-4 py-3">Medio</th>
                   <th className="px-4 py-3">Restricciones</th>
+                  <th className="px-4 py-3 text-right">Acciones</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
-                {DONANTES.map((donante) => (
+                {donantes.length === 0 && !donantesLoading && (
+                  <tr>
+                    <td colSpan={7} className="px-4 py-4 text-center text-gray-500">
+                      No hay donantes registrados en Firestore.
+                    </td>
+                  </tr>
+                )}
+                {donantes.map((donante) => (
                   <tr key={donante.id} className="hover:bg-gray-50 transition-colors">
                     <td className="px-4 py-3 font-semibold text-gray-900">{donante.nombre}</td>
                     <td className="px-4 py-3 text-gray-700">{currency(donante.monto)}</td>
@@ -322,6 +564,20 @@ export const FinanceDashboard = () => {
                     <td className="px-4 py-3 text-gray-700">{donante.fecha}</td>
                     <td className="px-4 py-3 text-gray-700">{donante.medio}</td>
                     <td className="px-4 py-3 text-gray-700">{donante.restricciones}</td>
+                    <td className="px-4 py-3 text-right space-x-2">
+                      <button
+                        className="text-xs font-semibold text-amber-700 hover:text-amber-800"
+                        onClick={() => handleEditDonante(donante)}
+                      >
+                        Editar
+                      </button>
+                      <button
+                        className="text-xs font-semibold text-red-700 hover:text-red-800"
+                        onClick={() => handleDeleteDonante(donante)}
+                      >
+                        Eliminar
+                      </button>
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -332,3 +588,4 @@ export const FinanceDashboard = () => {
     </div>
   );
 };
+

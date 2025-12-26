@@ -6,12 +6,14 @@ import { MembersBeneficiariesDashboard } from './modules/beneficiaries/pages/Mem
 import { MemberProfile } from './modules/beneficiaries/pages/MemberProfile';
 import { BusinessPartners } from './modules/stakeholders/pages/BusinessPartners';
 import { FinanceDashboard } from './modules/finance/pages/FinanceDashboard';
+import { LoginPage } from './core/pages/LoginPage';
 import { OverviewDashboard } from './core/pages/OverviewDashboard';
 
 function App() {
   return (
     <BrowserRouter>
       <Routes>
+        <Route path="/login" element={<LoginPage />} />
         <Route path="/" element={<DashboardLayout />}>
           <Route index element={<Navigate to="/overview" replace />} />
           <Route path="overview" element={<OverviewDashboard />} />

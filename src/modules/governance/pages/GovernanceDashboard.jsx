@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   UploadCloud,
@@ -14,147 +14,13 @@ import {
   ClipboardCheck,
 } from 'lucide-react';
 import clsx from 'clsx';
+import { addDoc, collection, deleteDoc, doc, updateDoc } from 'firebase/firestore';
+import { db } from '../../../core/firebase/firebase';
+import { useCollection } from '../../../core/firebase/useCollection';
 
 const TEMPORALIDAD_BASE = {
   asambleas: 'Mensual',
   directorio: 'Bisemanal',
-};
-
-const INITIAL_DOCS = {
-  estatutos: [
-    {
-      id: 'est-2024',
-      title: 'Estatutos vigentes',
-      version: '2.1',
-      date: '2024-04-01',
-      fileName: 'estatutos_v2-1.pdf',
-      status: 'Vigente',
-      sequence: 3,
-    },
-    {
-      id: 'est-2021',
-      title: 'Reforma 2021',
-      version: '1.0',
-      date: '2021-02-10',
-      fileName: 'estatutos_v1.pdf',
-      status: 'Historico',
-      sequence: 1,
-    },
-  ],
-  directiva: [
-    {
-      id: 'dir-2024',
-      title: 'Directiva 2024-2026',
-      version: '3',
-      date: '2024-01-15',
-      fileName: 'directiva_2024.pdf',
-      status: 'Vigente',
-      sequence: 3,
-    },
-    {
-      id: 'dir-2022',
-      title: 'Directiva 2022-2024',
-      version: '2',
-      date: '2022-01-10',
-      fileName: 'directiva_2022.pdf',
-      status: 'Historico',
-      sequence: 2,
-    },
-  ],
-  actasGenerales: [
-    {
-      id: 'ag-12',
-      title: 'Acta Asamblea #12',
-      date: '2024-05-10',
-      period: TEMPORALIDAD_BASE.asambleas,
-      fileName: 'acta_asamblea_12.pdf',
-      sequence: 12,
-    },
-    {
-      id: 'ag-11',
-      title: 'Acta Asamblea #11',
-      date: '2024-04-05',
-      period: TEMPORALIDAD_BASE.asambleas,
-      fileName: 'acta_asamblea_11.pdf',
-      sequence: 11,
-    },
-  ],
-  actasDirectorio: [
-    {
-      id: 'ad-24',
-      title: 'Acta Directorio #24',
-      date: '2024-06-02',
-      period: TEMPORALIDAD_BASE.directorio,
-      fileName: 'acta_directorio_24.pdf',
-      sequence: 24,
-    },
-    {
-      id: 'ad-23',
-      title: 'Acta Directorio #23',
-      date: '2024-05-18',
-      period: TEMPORALIDAD_BASE.directorio,
-      fileName: 'acta_directorio_23.pdf',
-      sequence: 23,
-    },
-  ],
-  actasComisiones: [
-    {
-      id: 'ac-08',
-      title: 'Acta Comision de Auditoria #08',
-      date: '2024-05-28',
-      period: 'Mensual',
-      fileName: 'acta_comision_auditoria_08.pdf',
-      sequence: 8,
-    },
-    {
-      id: 'ac-07',
-      title: 'Acta Comision de Riesgos #07',
-      date: '2024-04-30',
-      period: 'Mensual',
-      fileName: 'acta_comision_riesgos_07.pdf',
-      sequence: 7,
-    },
-  ],
-  manuales: [
-    {
-      id: 'man-03',
-      title: 'Manual de Etica y Conducta',
-      version: '1.2',
-      date: '2024-03-15',
-      fileName: 'manual_etica.pdf',
-      status: 'Vigente',
-      sequence: 3,
-    },
-    {
-      id: 'man-02',
-      title: 'Guia de Compras y Contrataciones',
-      version: '1.0',
-      date: '2023-11-01',
-      fileName: 'guia_compras.pdf',
-      status: 'Historico',
-      sequence: 2,
-    },
-  ],
-  otrosLegales: [
-    {
-      id: 'ol-04',
-      title: 'Codigo de Buen Gobierno',
-      version: '1.1',
-      date: '2023-08-20',
-      fileName: 'codigo_buen_gobierno.pdf',
-      status: 'Vigente',
-      sequence: 4,
-    },
-    {
-      id: 'ol-03',
-      title: 'Reglamento Electoral',
-      version: '1.0',
-      date: '2022-09-10',
-      fileName: 'reglamento_electoral.pdf',
-      status: 'Historico',
-      sequence: 3,
-    },
-  ],
 };
 
 const statusBadgeStyles = {
@@ -164,7 +30,17 @@ const statusBadgeStyles = {
   Default: 'bg-gray-50 text-gray-600 border-gray-200',
 };
 
-const DocumentCard = ({ section, items, onUpload }) => {
+const COLLECTION_MAP = {
+  estatutos: 'governance_estatutos',
+  directiva: 'governance_directiva',
+  actasGenerales: 'governance_actas_generales',
+  actasDirectorio: 'governance_actas_directorio',
+  actasComisiones: 'governance_actas_comisiones',
+  manuales: 'governance_manuales',
+  otrosLegales: 'governance_otros',
+};
+
+const DocumentCard = ({ section, items, onUpload, onEdit, onDelete, onDownload }) => {
   const inputId = `upload-${section.key}`;
 
   return (
@@ -241,13 +117,30 @@ const DocumentCard = ({ section, items, onUpload }) => {
                   {doc.status}
                 </span>
               )}
-              <button
-                type="button"
-                className="inline-flex items-center gap-1 text-sm font-semibold text-brand-700 hover:text-brand-800"
-              >
-                <FileDown size={16} />
-                <span>Descargar</span>
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => onDownload(section.key, doc)}
+                  className="inline-flex items-center gap-1 text-sm font-semibold text-brand-700 hover:text-brand-800"
+                >
+                  <FileDown size={16} />
+                  <span>Descargar</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onEdit(section.key, doc)}
+                  className="text-xs font-semibold text-amber-700 hover:text-amber-800"
+                >
+                  Editar
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onDelete(section.key, doc)}
+                  className="text-xs font-semibold text-red-700 hover:text-red-800"
+                >
+                  Eliminar
+                </button>
+              </div>
             </div>
           </div>
         ))}
@@ -265,7 +158,53 @@ const DocumentCard = ({ section, items, onUpload }) => {
 export const GovernanceDashboard = () => {
   const navigate = useNavigate();
   const [temporalidad] = useState(TEMPORALIDAD_BASE);
-  const [documents, setDocuments] = useState(INITIAL_DOCS);
+  const [documents, setDocuments] = useState({
+    estatutos: [],
+    directiva: [],
+    actasGenerales: [],
+    actasDirectorio: [],
+    actasComisiones: [],
+    manuales: [],
+    otrosLegales: [],
+  });
+  const [refreshDocs, setRefreshDocs] = useState(0);
+
+  const estatutosData = useCollection(COLLECTION_MAP.estatutos, { orderByField: 'sequence', direction: 'desc', refreshKey: refreshDocs });
+  const directivaData = useCollection(COLLECTION_MAP.directiva, { orderByField: 'sequence', direction: 'desc', refreshKey: refreshDocs });
+  const actasGeneralesData = useCollection(COLLECTION_MAP.actasGenerales, { orderByField: 'sequence', direction: 'desc', refreshKey: refreshDocs });
+  const actasDirectorioData = useCollection(COLLECTION_MAP.actasDirectorio, { orderByField: 'sequence', direction: 'desc', refreshKey: refreshDocs });
+  const actasComisionesData = useCollection(COLLECTION_MAP.actasComisiones, { orderByField: 'sequence', direction: 'desc', refreshKey: refreshDocs });
+  const manualesData = useCollection(COLLECTION_MAP.manuales, { orderByField: 'sequence', direction: 'desc', refreshKey: refreshDocs });
+  const otrosLegalesData = useCollection(COLLECTION_MAP.otrosLegales, { orderByField: 'sequence', direction: 'desc', refreshKey: refreshDocs });
+
+  useEffect(() => {
+    setDocuments({
+      estatutos: estatutosData.data ?? [],
+      directiva: directivaData.data ?? [],
+      actasGenerales: actasGeneralesData.data ?? [],
+      actasDirectorio: actasDirectorioData.data ?? [],
+      actasComisiones: actasComisionesData.data ?? [],
+      manuales: manualesData.data ?? [],
+      otrosLegales: otrosLegalesData.data ?? [],
+    });
+  }, [
+    estatutosData.data,
+    directivaData.data,
+    actasGeneralesData.data,
+    actasDirectorioData.data,
+    actasComisionesData.data,
+    manualesData.data,
+    otrosLegalesData.data,
+  ]);
+
+  const isLoading =
+    estatutosData.loading ||
+    directivaData.loading ||
+    actasGeneralesData.loading ||
+    actasDirectorioData.loading ||
+    actasComisionesData.loading ||
+    manualesData.loading ||
+    otrosLegalesData.loading;
 
   const sections = useMemo(
     () => [
@@ -332,73 +271,116 @@ export const GovernanceDashboard = () => {
   const getNextSequence = (list) =>
     list.reduce((max, doc) => Math.max(max, doc.sequence ?? 0), 0) + 1;
 
-  const handleUpload = (type, file) => {
+  const handleUpload = async (type, file) => {
     const today = new Date().toISOString().split('T')[0];
 
-    setDocuments((prev) => {
-      const nextSequence = getNextSequence(prev[type]);
-      const baseDoc = {
-        id: `${type}-${nextSequence}-${Date.now()}`,
-        sequence: nextSequence,
-        date: today,
-        fileName: file.name,
+    const nextSequence = getNextSequence(documents[type] ?? []);
+    const baseDoc = {
+      sequence: nextSequence,
+      date: today,
+      fileName: file.name,
+    };
+
+    let newDoc = baseDoc;
+
+    if (type === 'estatutos') {
+      newDoc = {
+        ...baseDoc,
+        title: `Estatutos ${nextSequence}`,
+        version: nextSequence.toFixed(1),
+        status: 'Borrador',
       };
+    } else if (type === 'directiva') {
+      const currentYear = new Date().getFullYear();
+      newDoc = {
+        ...baseDoc,
+        title: `Directiva ${currentYear}-${currentYear + 2}`,
+        version: `${nextSequence}`,
+        status: 'Vigente',
+      };
+    } else if (type === 'actasGenerales') {
+      newDoc = {
+        ...baseDoc,
+        title: `Acta Asamblea #${nextSequence}`,
+        period: temporalidad.asambleas,
+      };
+    } else if (type === 'actasDirectorio') {
+      newDoc = {
+        ...baseDoc,
+        title: `Acta Directorio #${nextSequence}`,
+        period: temporalidad.directorio,
+      };
+    } else if (type === 'actasComisiones') {
+      newDoc = {
+        ...baseDoc,
+        title: `Acta Comision #${nextSequence}`,
+        period: 'Mensual',
+      };
+    } else if (type === 'manuales') {
+      newDoc = {
+        ...baseDoc,
+        title: `Manual/Guia ${nextSequence}`,
+        version: '1.0',
+        status: 'Borrador',
+      };
+    } else if (type === 'otrosLegales') {
+      newDoc = {
+        ...baseDoc,
+        title: `Documento Legal ${nextSequence}`,
+        status: 'Borrador',
+      };
+    }
 
-      let newDoc = baseDoc;
-
-      if (type === 'estatutos') {
-        newDoc = {
-          ...baseDoc,
-          title: `Estatutos ${nextSequence}`,
-          version: nextSequence.toFixed(1),
-          status: 'Borrador',
-        };
-      } else if (type === 'directiva') {
-        const currentYear = new Date().getFullYear();
-        newDoc = {
-          ...baseDoc,
-          title: `Directiva ${currentYear}-${currentYear + 2}`,
-          version: `${nextSequence}`,
-          status: 'Vigente',
-        };
-      } else if (type === 'actasGenerales') {
-        newDoc = {
-          ...baseDoc,
-          title: `Acta Asamblea #${nextSequence}`,
-          period: temporalidad.asambleas,
-        };
-      } else if (type === 'actasDirectorio') {
-        newDoc = {
-          ...baseDoc,
-          title: `Acta Directorio #${nextSequence}`,
-          period: temporalidad.directorio,
-        };
-      } else if (type === 'actasComisiones') {
-        newDoc = {
-          ...baseDoc,
-          title: `Acta Comision #${nextSequence}`,
-          period: 'Mensual',
-        };
-      } else if (type === 'manuales') {
-        newDoc = {
-          ...baseDoc,
-          title: `Manual/Guia ${nextSequence}`,
-          version: '1.0',
-          status: 'Borrador',
-        };
-      } else if (type === 'otrosLegales') {
-        newDoc = {
-          ...baseDoc,
-          title: `Documento Legal ${nextSequence}`,
-          status: 'Borrador',
-        };
+    const collectionPath = COLLECTION_MAP[type];
+    if (collectionPath) {
+      try {
+        const docRef = await addDoc(collection(db, collectionPath), newDoc);
+        setDocuments((prev) => ({
+          ...prev,
+          [type]: [{ id: docRef.id, ...newDoc }, ...prev[type]],
+        }));
+        setRefreshDocs((prev) => prev + 1);
+      } catch (e) {
+        window.alert('No se pudo guardar en Firestore. Revisa la configuracion de seguridad.');
       }
+    }
+  };
 
-      return {
-        ...prev,
-        [type]: [newDoc, ...prev[type]],
-      };
-    });
+  const handleEdit = async (type, docItem) => {
+    const path = COLLECTION_MAP[type];
+    if (!path || !docItem.id) return;
+    const newTitle = window.prompt('Titulo', docItem.title ?? '');
+    if (newTitle === null) return;
+    const newStatus = window.prompt('Estado (Vigente/Borrador/Historico)', docItem.status ?? '') ?? docItem.status;
+    try {
+      await updateDoc(doc(db, path, docItem.id), {
+        title: newTitle || docItem.title,
+        status: newStatus || docItem.status,
+      });
+    } catch (e) {
+      // optional: handle error
+    }
+  };
+
+  const handleDelete = async (type, docItem) => {
+    const path = COLLECTION_MAP[type];
+    if (!path || !docItem.id) return;
+    const confirmDelete = window.confirm('¿Eliminar este documento?');
+    if (!confirmDelete) return;
+    try {
+      await deleteDoc(doc(db, path, docItem.id));
+      setRefreshDocs((prev) => prev + 1);
+    } catch (e) {
+      // optional: handle error
+    }
+  };
+
+  const handleDownload = (type, docItem) => {
+    if (docItem.downloadUrl) {
+      window.open(docItem.downloadUrl, '_blank', 'noopener,noreferrer');
+    } else {
+      window.alert('No hay enlace de descarga. Agrega el campo "downloadUrl" en Firestore para este documento.');
+    }
   };
 
   return (
@@ -435,6 +417,12 @@ export const GovernanceDashboard = () => {
         </button>
       </div>
 
+      {isLoading && (
+        <div className="bg-white border border-gray-200 rounded-xl p-4 text-sm text-gray-600">
+          Cargando documentos desde Firebase...
+        </div>
+      )}
+
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         {sections.map((section) => (
           <DocumentCard
@@ -442,6 +430,9 @@ export const GovernanceDashboard = () => {
             section={section}
             items={documents[section.key] ?? []}
             onUpload={handleUpload}
+            onEdit={handleEdit}
+            onDelete={handleDelete}
+            onDownload={handleDownload}
           />
         ))}
       </div>
